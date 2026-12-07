@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+
+<head>
+
+  <meta charset="UTF-8">
+
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1.0">
+
+  <meta name="theme-color" content="#0E0E0F">
+
+  <meta name="robots" content="noindex, nofollow">
+
+  <title>Camps Coach | Intellectual Development</title>
+
+  <link rel="stylesheet" href="/styles.css">
+
+</head>
+
+<body class="app-body">
+
+<!-- put the old part back -->
+<div class="app-shell" id="app-shell">
+
+
+
+    <!-- GLOBAL HEADER -->
+
+    <header class="app-header">
+
+      <a href="index.html" class="brand">
+        Camps Coach<span>.</span>
+      </a>
+
+      <a href="account.html"
+         class="account-button"
+         aria-label="My account">
+
+        <svg viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" stroke-width="1.5"
+             aria-hidden="true">
+
+          <circle cx="12" cy="8" r="3.5"/>
+          <path d="M5 21v-2a7 7 0 0 1 14 0v2"/>
+
+        </svg>
+
+      </a>
+
+    </header>
+
+
+    <!-- GLOBAL NAVIGATION -->
+
+    <nav class="app-nav" aria-label="Main navigation">
+
+      <a href="index.html"
+         class="nav-link is-active"
+         aria-current="page">
+
+        <svg viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" stroke-width="1.5"
+             aria-hidden="true">
+
+          <path d="m3 10 9-7 9 7v11H3z"/>
+          <path d="M9 21v-8h6v8"/>
+
+        </svg>
+
+        <span>Home</span>
+
+      </a>
+
+      <a href="my-knowledge.html" class="nav-link">
+
+        <svg viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" stroke-width="1.5"
+             aria-hidden="true">
+
+          <path d="M12 5v16M3 3h4a5 5 0 0 1 5 5
+                   5 5 0 0 1 5-5h4v16h-4
+                   a5 5 0 0 0-5 2
+                   5 5 0 0 0-5-2H3z"/>
+
+        </svg>
+
+        <span>My Knowledge</span>
+
+      </a>
+
+      <a href="new-words.html" class="nav-link">
+
+        <svg viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" stroke-width="1.5"
+             aria-hidden="true">
+
+          <path d="m3 19 6-14 6 14M5 14h8"/>
+          <path d="M17 12h5M19.5 9.5v5"/>
+
+        </svg>
+
+        <span>New Words</span>
+
+      </a>
+
+      <a href="coach-test.html" class="nav-link">
+
+        <svg viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" stroke-width="1.5"
+             aria-hidden="true">
+
+          <rect x="5" y="3" width="14" height="18" rx="2"/>
+          <path d="M9 8h6M9 12h6M9 16h4"/>
+
+        </svg>
+
+        <span>Coach Test</span>
+
+      </a>
+
+      <a href="progress.html" class="nav-link">
+
+        <svg viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" stroke-width="1.5"
+             aria-hidden="true">
+
+          <path d="M3 3v18h18"/>
+          <path d="m6 15 5-5 4 3 6-7"/>
+
+        </svg>
+
+        <span>Progress</span>
+
+      </a>
+
+    </nav>
+
+
+    <!-- MAIN CONTENT -->
+
+    <main class="app-main">
+
+
+      <!-- LEARNING HERO -->
+
+      <section class="learning-hero">
+
+        <span class="eyebrow">
+          Your intellectual development
+        </span>
+
+        <h1 class="hero-title">
+          Become more
+          <span>knowledgeable.</span>
+        </h1>
+
+        <p class="hero-description">
+          Learn something worth knowing.
+          Remember something worth sharing.
+        </p>
+
+      </section>
+
+
+      <!-- TOPIC INPUT -->
+
+      <section class="section learning-section">
+
+        <form class="learning-form" id="learning-form">
+
+          <label class="field-label" for="topic-input">
+            What are you curious about today?
+          </label>
+
+          <div class="input-group">
+
+            <input
+              class="input-field"
+              id="topic-input"
+              name="topic"
+              type="text"
+              placeholder="Explore any topic..."
+              maxlength="250"
+              autocomplete="off"
+              required
+            >
+
+            <button class="input-clear"
+                    id="clear-topic"
+                    type="button"
+                    aria-label="Clear topic"
+                    hidden>
+              &times;
+            </button>
+
+          </div>
+
+
+          <!-- LEARNING DEPTH -->
+
+          <fieldset class="learning-options">
+
+            <legend class="field-label">
+              Learning style
+            </legend>
+
+            <div class="segmented-control">
+
+              <label class="segment">
+
+                <input type="radio"
+                       name="learning-depth"
+                       value="concise"
+                       checked>
+
+                <span>Short &amp; snappy</span>
+
+              </label>
+
+              <label class="segment">
+
+                <input type="radio"
+                       name="learning-depth"
+                       value="detailed">
+
+                <span>In-depth</span>
+
+              </label>
+
+            </div>
+
+          </fieldset>
+
+          <button class="btn btn-primary btn-full"
+                  id="start-learning"
+                  type="submit">
+
+            Start Learning
+
+            <span aria-hidden="true">&rarr;</span>
+
+          </button>
+
+          <p class="form-status"
+             id="learning-status"
+             role="status"
+             hidden>
+          </p>
+
+        </form>
+
+      </section>
+
+
+      <!-- TOPIC INSPIRATION -->
+
+      <section class="section topic-section">
+
+        <h2 class="section-label">
+          Explore something new
+        </h2>
+
+        <div class="topic-list">
+
+          <button class="topic-chip"
+                  type="button"
+                  data-topic="The origins of Audi">
+            The origins of Audi
+          </button>
+
+          <button class="topic-chip"
+                  type="button"
+                  data-topic="Ancient Rome">
+            Ancient Rome
+          </button>
+
+          <button class="topic-chip"
+                  type="button"
+                  data-topic="Human psychology">
+            Human psychology
+          </button>
+
+          <button class="topic-chip"
+                  type="button"
+                  data-topic="Compound interest">
+            Compound interest
+          </button>
+
+        </div>
+
+      </section>
+
+
+      <!-- PERSONAL PROGRESS -->
+
+      <section class="section progress-section">
+
+        <div class="section-header">
+
+          <h2 class="section-heading">
+            Your development
+          </h2>
+
+          <a href="progress.html" class="text-link">
+            View progress &rarr;
+          </a>
+
+        </div>
+
+        <div class="panel stats-panel">
+
+          <div class="stat-item">
+
+            <span class="stat-value" id="facts-learned">
+              &mdash;
+            </span>
+
+            <span class="stat-label">
+              Facts learned
+            </span>
+
+          </div>
+
+          <div class="stat-item">
+
+            <span class="stat-value" id="words-learned">
+              &mdash;
+            </span>
+
+            <span class="stat-label">
+              New words
+            </span>
+
+          </div>
+
+          <div class="stat-item">
+
+            <span class="stat-value" id="recall-accuracy">
+              &mdash;
+            </span>
+
+            <span class="stat-label">
+              Recall accuracy
+            </span>
+
+          </div>
+
+        </div>
+
+      </section>
+
+
+      <!-- CONTINUE LEARNING -->
+
+      <section class="section continue-section">
+
+        <div class="section-header">
+
+          <h2 class="section-heading">
+            Continue learning
+          </h2>
+
+          <a href="my-knowledge.html" class="text-link">
+            View all &rarr;
+          </a>
+
+        </div>
+
+        <div class="learning-list" id="recent-learning">
+
+          <p class="empty-state" id="recent-learning-status">
+            Loading your learning history...
+          </p>
+
+        </div>
+
+      </section>
+
+
+      <!-- ADVANCED LESSONS -->
+
+      <section class="section advanced-section">
+
+        <div class="panel feature-panel">
+
+          <span class="eyebrow">
+            Advanced lessons
+          </span>
+
+          <h2 class="feature-title">
+            Paradigm Shifts.
+          </h2>
+
+          <p class="feature-description">
+            Explore advanced philosophies, intellectual
+            frameworks and principles that challenge
+            the way you think.
+          </p>
+
+          <a href="advanced-lessons.html"
+             class="btn btn-secondary">
+
+            Explore Advanced Lessons
+
+            <span aria-hidden="true">&rarr;</span>
+
+          </a>
+
+        </div>
+
+      </section>
+
+
+      <!-- GLOBAL FOOTER -->
+
+      <footer class="app-footer">
+
+        <span class="footer-brand">
+          Camps Coach.
+        </span>
+
+        <p>Knowledge. Retention. Growth.</p>
+
+      </footer>
+
+    </main>
+
+  </div>
+
+
+  <!-- AUTHENTICATION LOADING STATE -->
+<!-- put old section back -->
+
+<div class="app-loading"
+     id="app-loading"
+     role="status"
+     hidden>
+
+
+
+
+
+    <span class="brand">
+      Camps Coach<span>.</span>
+    </span>
+
+    <p id="app-loading-message">
+      Loading your learning environment...
+    </p>
+
+  </div>
+
+
+  <!-- PAGE CONTROLLER -->
+
+  <script type="module" src="js/home.js"></script>
+
+</body>
+
+</html>
