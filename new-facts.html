@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0E0E0F">
+  <meta name="robots" content="noindex, nofollow">
+  <title>New Facts | Camps Coach</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body class="app-body">
+  <div class="app-shell" id="app-shell">
+
+    <!-- HEADER -->
+    <header class="app-header">
+      <a href="index.html" class="brand">Camps Coach<span>.</span></a>
+      <a href="account.html" class="account-button" aria-label="My account">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+          <circle cx="12" cy="8" r="3.5"/>
+          <path d="M5 21v-2a7 7 0 0 1 14 0v2"/>
+        </svg>
+      </a>
+    </header>
+
+    <!-- NAVIGATION -->
+    <nav class="app-nav" aria-label="Main navigation">
+      <a href="index.html" class="nav-link is-active">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+          <path d="m3 10 9-7 9 7v11H3z"/>
+          <path d="M9 21v-8h6v8"/>
+        </svg>
+        <span>Home</span>
+      </a>
+      <a href="my-knowledge.html" class="nav-link">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+          <path d="M12 7C9 4 5 4 2 5v15c4-1 7-1 10 2"/>
+          <path d="M12 7c3-3 7-3 10-2v15c-4-1-7-1-10 2z"/>
+        </svg>
+        <span>My Knowledge</span>
+      </a>
+      <a href="new-words.html" class="nav-link">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+          <path d="M3 18 9 4l6 14M5 13h8"/>
+          <path d="M16 10h6M19 7v3M16 21l6-11"/>
+          <path d="m16 14 6 7"/>
+        </svg>
+        <span>New Words</span>
+      </a>
+      <a href="coach-test.html" class="nav-link">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+          <rect x="5" y="3" width="14" height="18" rx="2"/>
+          <path d="m8 12 3 3 5-6"/>
+        </svg>
+        <span>Coach Test</span>
+      </a>
+      <a href="progress.html" class="nav-link">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+          <path d="M3 3v18h18"/>
+          <path d="M7 16v-4M12 16V8M17 16V4"/>
+        </svg>
+        <span>Progress</span>
+      </a>
+    </nav>
+
+    <!-- MAIN CONTENT -->
+    <main class="app-main">
+
+      <!-- TOPIC HEADING -->
+      <section class="section facts-heading">
+        <a href="index.html" class="text-link">← Explore another topic</a>
+        <p class="eyebrow">Your intellectual development</p>
+        <h1 class="hero-title" id="learning-topic">Audi<span>.</span></h1>
+        <p class="hero-description">Learn something worth remembering.</p>
+      </section>
+
+      <!-- TOPIC PROGRESS -->
+      <section class="section">
+        <div class="panel topic-progress-panel">
+          <div class="progress-meta">
+            <span>Topic progress</span>
+            <span id="topic-progress-text">0 of 5 facts learned</span>
+          </div>
+          <div class="progress-track" role="progressbar" id="topic-progress-bar" aria-label="Topic progress" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0">
+            <div class="progress-fill" id="topic-progress-fill" style="width: 0%"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- FACT GENERATION LOADING -->
+      <section class="section" id="fact-loading" hidden>
+        <div class="panel text-center">
+          <div class="spinner"></div>
+          <h2 class="panel-title">Discovering knowledge</h2>
+          <p class="panel-description">Finding something worth knowing.</p>
+        </div>
+      </section>
+
+      <!-- FACT PRESENTATION -->
+      <section class="section" id="fact-section">
+        <article class="panel fact-card">
+          <div class="fact-card-header">
+            <span class="eyebrow" id="fact-number">Fact 01</span>
+            <button type="button" class="fact-discard" id="discard-fact" aria-label="Discard this fact" title="Discard this fact">&times;</button>
+          </div>
+          <h2 class="fact-content" id="fact-content">
+            Audi got its name because its founder, August Horch, couldn't use his surname for his new car company. So he translated Horch into Latin, which is Audi.
+          </h2>
+
+          <!-- EXPAND KNOWLEDGE -->
+          <div class="fact-expansion">
+            <button type="button" class="fact-expand-button" id="expand-fact" aria-expanded="false" aria-controls="expanded-content">
+              <span>Expand knowledge</span>
+              <span aria-hidden="true">+</span>
+            </button>
+            <div class="expanded-content" id="expanded-content" hidden></div>
+          </div>
+
+          <!-- FACT SOURCES -->
+          <details class="fact-sources" id="fact-sources" hidden>
+            <summary>Knowledge sources</summary>
+            <ul id="fact-source-list"></ul>
+          </details>
+        </article>
+
+        <!-- FACT ACTIONS -->
+        <div class="stack fact-actions">
+          <button type="button" class="btn btn-primary btn-full" id="start-retention">Learn &amp; Remember</button>
+          <button type="button" class="btn btn-outline btn-full" id="next-fact">Next Audi Fact →</button>
+        </div>
+      </section>
+
+      <!-- RETENTION ENGINE -->
+      <section class="section" id="retention-section" hidden>
+        <div class="section-header">
+          <span class="eyebrow" id="retention-stage">Learning</span>
+          <button type="button" class="text-link" id="exit-retention">Exit session</button>
+        </div>
+        <div class="panel retention-panel">
+          <h2 class="panel-title" id="retention-title"></h2>
+          <p class="panel-description" id="retention-instructions"></p>
+
+          <!-- VISIBLE KNOWLEDGE -->
+          <div class="retention-knowledge" id="retention-knowledge" hidden></div>
+
+          <!-- REPETITION CONTROLS -->
+          <div class="retention-repetitions" id="retention-repetitions" hidden></div>
+
+          <!-- HIDDEN KNOWLEDGE -->
+          <div class="retention-hidden" id="retention-hidden" hidden>
+            <p>Knowledge hidden</p>
+          </div>
+
+          <!-- REMEMBRANCE TIMER -->
+          <div class="retention-timer" id="retention-timer" hidden>
+            <span class="eyebrow">Remembrance period</span>
+            <div class="timer-value" id="timer-value">02:00</div>
+            <p class="panel-description">Allow your mind to retrieve the knowledge independently.</p>
+          </div>
+
+          <!-- RECALL INPUT -->
+          <div class="form-group" id="recall-input-group" hidden>
+            <label class="field-label" for="recall-answer">What do you remember?</label>
+            <textarea class="input-field" id="recall-answer" placeholder="Write what you remember..." rows="5"></textarea>
+          </div>
+
+          <!-- ASSESSMENT FEEDBACK -->
+          <div class="recall-feedback" id="recall-feedback" aria-live="polite" hidden></div>
+
+          <!-- LEARNING CONTROLS -->
+          <div class="stack" id="retention-actions"></div>
+        </div>
+      </section>
+
+      <!-- COMPLETED FACT -->
+      <section class="section" id="fact-complete" hidden>
+        <div class="panel completion-panel">
+          <p class="eyebrow">Knowledge acquired</p>
+          <h2 class="feature-title">Another fact remembered.</h2>
+          <p class="panel-description" id="completion-message">Your fact has been saved to My Knowledge.</p>
+          <div class="stack">
+            <button type="button" class="btn btn-primary btn-full" id="continue-learning">Next Audi Fact →</button>
+            <a href="my-knowledge.html" class="btn btn-outline btn-full">View My Knowledge</a>
+            <button type="button" class="text-link" id="remove-saved-fact">Remove this fact from My Knowledge</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- SESSION STATUS -->
+      <p class="form-status" id="learning-status" role="status" hidden></p>
+
+      <!-- FOOTER -->
+      <footer class="app-footer">
+        <span class="footer-brand">Camps Coach.</span>
+        <p>Knowledge. Retention. Growth.</p>
+      </footer>
+    </main>
+  </div>
+
+  <!-- APPLICATION LOADING -->
+  <div class="app-loading" id="app-loading" role="status" hidden>
+    <span class="brand">Camps Coach<span>.</span></span>
+    <p id="app-loading-message">Loading your learning environment...</p>
+  </div>
+
+  <script type="module" src="js/new-facts.js"></script>
+</body>
+</html>
