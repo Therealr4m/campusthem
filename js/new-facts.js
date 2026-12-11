@@ -1,308 +1,271 @@
 
+/* CAMPS COACH — NEW FACTS */
+
+import { supabase } from "./supabase.js";
 import {
   RETENTION_CONFIG,
   LEARNING_STATES,
-  createRetentionSession,
   formatTime,
-  startRemembranceTimer
+  startRemembranceTimer,
+  getRecallRecommendation
 } from "./retention.js";
 
-/* PAGE CONFIGURATION */
-const TOPIC_TARGET = 5;
-const STORAGE_KEY = "camps-coach-preview-knowledge";
+/* CONFIGURATION */
 const STATES = LEARNING_STATES;
+const TOPIC_TARGET = 5;
 const params = new URLSearchParams(window.location.search);
+const topicName = params.get("topic")?.trim() || "";
+const learningDepth = params.get("depth") === "detailed" ? "detailed" : "concise";
 
-const topic = params.get("topic")?.trim() || "Audi";
-const depth = params.get("depth") === "detailed" ? "detailed" : "concise";
-const topicKey = topic.toLowerCase();
-
-/* TEMPORARY DEMONSTRATION KNOWLEDGE */
-const demoFacts = [
-  {
-    id: "audi-001",
-    content: "Audi got its name because its founder, August Horch, couldn't use his surname for his new car company. So he translated Horch into Latin, which is Audi.",
-    expanded: "August Horch established a second car company in 1909. Following a legal dispute, he couldn't use the Horch name again. Horch means 'listen' in German, and its Latin equivalent is Audi. The Audi name was adopted in 1910."
-  },
-  {
-    id: "audi-002",
-    content: "Audi's four rings represent four car companies that joined together in 1932. Those companies were Audi, DKW, Horch and Wanderer.",
-    expanded: "The four companies formed Auto Union in 1932. Each ring represented one of the original companies. Audi still uses the four rings today as a reminder of that history."
-  },
-  {
-    id: "audi-003",
-    content: "Audi's founder, August Horch, started his first car company in 1899, but after leaving that business, he started another one in 1909, which eventually became Audi.",
-    expanded: "Horch was an automotive engineer who established his original company in 1899. Disagreements with the company's management led to his departure and the creation of a new business in 1909."
-  },
-  {
-    id: "audi-004",
-    content: "Audi's famous slogan, Vorsprung durch Technik, is German for 'progress through technology'. Audi began using it in 1971.",
-    expanded: "The slogan reflects Audi's emphasis on engineering and technological development. It became one of the company's most recognisable brand expressions."
-  },
-  {
-    id: "audi-005",
-    content: "Audi helped change rally racing in the 1980s by introducing its Quattro four-wheel-drive system, which gave its cars better traction on difficult surfaces.",
-    expanded: "The Audi Quattro was introduced in 1980. Its permanent four-wheel-drive system became particularly influential in rally racing, where traction on gravel, snow and other loose surfaces is extremely important."
-  }
-];
-
-/* PAGE STATE */
-let currentFact = null;
-let session = null;
+/* INTERFACE STATE */
+let user = null;
+let topic = null;
+let currentSession = null;
+let learnedFacts = [];
 let cancelTimer = null;
-let seenFacts = new Set();
-let savedKnowledge = readKnowledge();
+let busy = false;
 
 /* ELEMENT HELPERS */
 const $ = id => document.getElementById(id);
+const show = id => $(id).hidden = false;
+const hide = id => $(id).hidden = true;
+const setText = (id, value) => $(id).textContent = value ?? "";
 
-function show(id) {
-  $(id).hidden = false;
-}
-
-function hide(id) {
-  $(id).hidden = true;
-}
-
-function setText(id, text) {
-  $(id).textContent = text;
-}
-
-function showStatus(message, type = "") {
+function setStatus(message = "", type = "") {
   const element = $("learning-status");
   element.textContent = message;
   element.className = `form-status ${type ? `is-${type}` : ""}`;
   element.hidden = !message;
 }
 
-function clearStatus() {
-  showStatus("");
+function setView(view) {
+  ["fact-section", "fact-loading", "retention-section", "fact-complete"].forEach(hide);
+  show(view);
 }
 
-/* TEMPORARY KNOWLEDGE STORAGE */
-function readKnowledge() {
+/* REQUEST MANAGEMENT */
+async function runTask(task) {
+  if (busy) return;
+  busy = true;
+  setStatus();
   try {
-    const data = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
-    return data && typeof data === "object" && !Array.isArray(data) ? data : {};
-  } catch {
-    return {};
+    await task();
+  } catch (error) {
+    console.error("Camps Coach:", error);
+    setStatus(error.message || "Something went wrong. Please try again.", "error");
+  } finally {
+    busy = false;
   }
 }
 
-function getTopicKnowledge() {
-  const entry = savedKnowledge[topicKey];
-  return Array.isArray(entry?.facts) ? entry.facts : [];
+/* SUPABASE BACKEND */
+async function learningEngine(action, payload = {}) {
+  const { data, error } = await supabase.functions.invoke("learning-engine", {
+    body: { action, ...payload }
+  });
+  if (error) throw new Error("Unable to connect to the learning engine.");
+  if (!data || data.error) throw new Error(data?.error || "Invalid learning engine response.");
+  return data;
 }
 
-function writeKnowledge(data) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-    savedKnowledge = data;
-    return true;
-  } catch {
-    showStatus("Your knowledge couldn't be saved. Please try again.", "error");
+/* AUTHENTICATION */
+async function authenticateUser() {
+  const { data, error } = await supabase.auth.getUser();
+  if (error || !data.user) {
+    window.location.replace("login.html");
     return false;
   }
-}
-
-function saveCurrentFact() {
-  if (!currentFact || !session) return false;
-
-  const facts = getTopicKnowledge();
-
-  if (facts.some(fact => fact.id === currentFact.id)) {
-    return true;
-  }
-
-  const record = {
-    ...currentFact,
-    topic,
-    learnedAt: new Date().toISOString(),
-    recallAnswer: session.recallAnswer,
-    recallResult: session.independentRecall,
-    recallMethod: "self_assessed",
-    attempts: session.attempts,
-    initialRepetitions: session.initialRepetitions,
-    correctiveRepetitions: session.correctiveRepetitions,
-    remembranceSeconds: session.remembranceSeconds
-  };
-
-  const updatedKnowledge = {
-    ...savedKnowledge,
-    [topicKey]: {
-      topic,
-      facts: [...facts, record]
-    }
-  };
-
-  if (!writeKnowledge(updatedKnowledge)) return false;
-
-  updateProgress();
+  user = data.user;
   return true;
 }
 
-function removeCurrentFact() {
-  if (!currentFact) return;
-
-  const facts = getTopicKnowledge().filter(fact => fact.id !== currentFact.id);
-  const updatedKnowledge = {
-    ...savedKnowledge,
-    [topicKey]: { topic, facts }
-  };
-
-  if (!facts.length) {
-    delete updatedKnowledge[topicKey];
+/* SUBSCRIPTION ACCESS */
+async function verifyAccess() {
+  const data = await learningEngine("check_access");
+  if (!data.allowed) {
+    window.location.replace("account.html");
+    return false;
   }
+  return true;
+}
 
-  if (!writeKnowledge(updatedKnowledge)) return;
+/* TOPIC MANAGEMENT */
+async function initialiseTopic() {
+  const data = await learningEngine("get_or_create_topic", { name: topicName });
+  topic = data.topic;
+  if (!topic?.id) throw new Error("Unable to retrieve your learning topic.");
+  renderTopic();
+}
 
+function renderTopic() {
+  const accent = document.createElement("span");
+  accent.textContent = ".";
+  $("learning-topic").replaceChildren(document.createTextNode(topic.name), accent);
+  setText("next-fact", `Next ${topic.name} Fact →`);
+  setText("continue-learning", `Next ${topic.name} Fact →`);
+  document.title = `${topic.name} | Camps Coach`;
+}
+
+/* RETRIEVE SAVED KNOWLEDGE */
+async function loadLearnedFacts() {
+  const { data, error } = await supabase
+    .from("facts")
+    .select("id, content, learned_at, last_recalled_at, next_recall_at")
+    .eq("user_id", user.id)
+    .eq("topic_id", topic.id)
+    .order("learned_at", { ascending: true });
+  if (error) throw error;
+  learnedFacts = data || [];
   updateProgress();
-  setText("completion-message", "This fact has been removed from your preview knowledge.");
-  hide("remove-saved-fact");
 }
 
 /* TOPIC PROGRESS */
 function updateProgress() {
-  const learned = getTopicKnowledge().length;
-  const percentage = Math.min(100, learned / TOPIC_TARGET * 100);
-
-  setText(
-    "topic-progress-text",
-    learned >= TOPIC_TARGET
-      ? `${learned} facts learned`
-      : `${learned} of ${TOPIC_TARGET} facts learned`
-  );
-
+  const count = learnedFacts.length;
+  const percentage = Math.min(100, count / TOPIC_TARGET * 100);
+  setText("topic-progress-text", count >= TOPIC_TARGET
+    ? `${count} facts learned`
+    : `${count} of ${TOPIC_TARGET} facts learned`);
   $("topic-progress-fill").style.width = `${percentage}%`;
-  $("topic-progress-bar").setAttribute("aria-valuenow", Math.min(learned, TOPIC_TARGET));
-  $("topic-progress-bar").setAttribute("aria-valuetext", `${learned} facts learned`);
+  $("topic-progress-bar").setAttribute("aria-valuenow", Math.min(count, TOPIC_TARGET));
+  $("topic-progress-bar").setAttribute("aria-valuetext", `${count} facts learned`);
 }
 
-/* TOPIC HEADING */
-function renderTopic() {
-  const heading = $("learning-topic");
-  const accent = document.createElement("span");
-
-  accent.textContent = ".";
-  heading.replaceChildren(document.createTextNode(topic), accent);
-
-  setText("next-fact", `Next ${topic} Fact →`);
-  setText("continue-learning", `Next ${topic} Fact →`);
-  document.title = `${topic} | Camps Coach`;
+/* RESUME UNFINISHED SESSION */
+async function resumeSession() {
+  const { data, error } = await supabase
+    .from("learning_sessions")
+    .select("*")
+    .eq("user_id", user.id)
+    .eq("topic_id", topic.id)
+    .eq("status", "in_progress")
+    .order("updated_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw error;
+  currentSession = data;
+  return Boolean(data);
 }
 
-/* PAGE VIEWS */
-function setView(view) {
-  ["fact-loading", "fact-section", "retention-section", "fact-complete"].forEach(hide);
-  show(view);
-}
-
-function stopTimer() {
-  if (cancelTimer) {
-    cancelTimer();
-    cancelTimer = null;
-  }
-}
-
-/* FACT GENERATION — PREVIEW */
-function loadNextFact() {
+/* GENERATE FACT */
+async function generateFact() {
   stopTimer();
-  clearStatus();
-  session = null;
-
-  if (topicKey !== "audi") {
-    currentFact = null;
+  setView("fact-loading");
+  try {
+    const data = await learningEngine("generate_fact", {
+      topic_id: topic.id,
+      learning_depth: learningDepth
+    });
+    currentSession = data.session;
+    if (!currentSession?.id) throw new Error("Unable to generate a new fact.");
+    renderFact();
+  } catch (error) {
     setView("fact-section");
-    setText("fact-content", "Live knowledge generation hasn't been connected yet. Use Audi to test the learning experience.");
-    $("start-retention").disabled = true;
-    $("next-fact").disabled = true;
-    $("expand-fact").disabled = true;
-    $("discard-fact").disabled = true;
-    return;
-  }
-
-  const learnedIds = new Set(getTopicKnowledge().map(fact => fact.id));
-
-  currentFact = demoFacts.find(fact =>
-    !seenFacts.has(fact.id) && !learnedIds.has(fact.id)
-  );
-
-  if (!currentFact) {
-    setView("fact-section");
-    setText("fact-number", "Topic complete");
-    setText("fact-content", "You've explored all the available preview facts for Audi.");
-    $("start-retention").disabled = true;
-    $("next-fact").disabled = true;
-    $("expand-fact").disabled = true;
-    $("discard-fact").disabled = true;
+    setText("fact-content", "Your next fact could not be loaded.");
     hide("expanded-content");
-    $("expand-fact").setAttribute("aria-expanded", "false");
-    $("expand-fact").lastElementChild.textContent = "+";
-    return;
+    hide("fact-sources");
+    $("start-retention").disabled = true;
+    $("expand-fact").disabled = true;
+    $("discard-fact").disabled = true;
+    $("next-fact").disabled = false;
+    setText("next-fact", "Try again");
+    throw error;
   }
-
-  seenFacts.add(currentFact.id);
-  renderFact();
 }
 
-/* FACT PRESENTATION */
+/* DISPLAY FACT */
 function renderFact() {
   setView("fact-section");
-
-  const number = getTopicKnowledge().length + 1;
-  setText("fact-number", `Fact ${String(number).padStart(2, "0")}`);
-  setText("fact-content", currentFact.content);
-  setText("expanded-content", currentFact.expanded);
-
-  $("start-retention").disabled = false;
-  $("next-fact").disabled = false;
-  $("expand-fact").disabled = false;
-  $("discard-fact").disabled = false;
-
-  const expanded = depth === "detailed";
-
+  setText("fact-number", `Fact ${String(learnedFacts.length + 1).padStart(2, "0")}`);
+  setText("fact-content", currentSession.fact_content);
+  setText("expanded-content", currentSession.expanded_content);
+  setText("next-fact", `Next ${topic.name} Fact →`);
+  ["start-retention", "expand-fact", "discard-fact", "next-fact"].forEach(id => {
+    $(id).disabled = false;
+  });
+  const expanded = currentSession.learning_depth === "detailed" && Boolean(currentSession.expanded_content);
   $("expanded-content").hidden = !expanded;
   $("expand-fact").setAttribute("aria-expanded", String(expanded));
   $("expand-fact").lastElementChild.textContent = expanded ? "−" : "+";
+  renderSources();
+}
 
-  hide("fact-sources");
+/* KNOWLEDGE SOURCES */
+function renderSources() {
+  const list = $("fact-source-list");
+  list.replaceChildren();
+  (currentSession.sources || []).forEach(source => {
+    const item = document.createElement("li");
+    const title = source.title || source.url || "Reference";
+    try {
+      const url = new URL(source.url);
+      if (!["https:", "http:"].includes(url.protocol)) return;
+      const link = document.createElement("a");
+      link.href = url.href;
+      link.textContent = title;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      item.appendChild(link);
+    } catch {
+      item.textContent = title;
+    }
+    list.appendChild(item);
+  });
+  $("fact-sources").hidden = !list.children.length;
 }
 
 /* EXPAND KNOWLEDGE */
-function toggleExpansion() {
-  if (!currentFact) return;
-
-  const expanded = $("expand-fact").getAttribute("aria-expanded") === "true";
-
-  $("expanded-content").hidden = expanded;
-  $("expand-fact").setAttribute("aria-expanded", String(!expanded));
-  $("expand-fact").lastElementChild.textContent = expanded ? "+" : "−";
+async function expandKnowledge() {
+  if (!currentSession) return;
+  const button = $("expand-fact");
+  const expanded = button.getAttribute("aria-expanded") === "true";
+  if (expanded) {
+    hide("expanded-content");
+    button.setAttribute("aria-expanded", "false");
+    button.lastElementChild.textContent = "+";
+    return;
+  }
+  if (!currentSession.expanded_content) {
+    const data = await learningEngine("expand_fact", {
+      session_id: currentSession.id
+    });
+    currentSession = data.session;
+  }
+  setText("expanded-content", currentSession.expanded_content);
+  show("expanded-content");
+  button.setAttribute("aria-expanded", "true");
+  button.lastElementChild.textContent = "−";
+  renderSources();
 }
 
-/* RETENTION CONTROLS */
-function addAction(label, handler, primary = true, disabled = false) {
-  const button = document.createElement("button");
-
-  button.type = "button";
-  button.className = `btn ${primary ? "btn-primary" : "btn-outline"} btn-full`;
-  button.textContent = label;
-  button.disabled = disabled;
-  button.addEventListener("click", handler);
-
-  $("retention-actions").appendChild(button);
-  return button;
+/* DISCARD FACT */
+async function discardFact() {
+  if (currentSession?.status === "in_progress") {
+    await learningEngine("discard_session", {
+      session_id: currentSession.id
+    });
+  }
+  currentSession = null;
+  await generateFact();
 }
 
+/* SAVE SESSION STATE */
+async function updateSession(changes) {
+  const data = await learningEngine("update_session", {
+    session_id: currentSession.id,
+    changes
+  });
+  if (!data.session) throw new Error("Unable to update your learning session.");
+  currentSession = data.session;
+}
+
+/* RETENTION INTERFACE */
 function resetRetentionView() {
   [
-    "retention-knowledge",
-    "retention-repetitions",
-    "retention-hidden",
-    "retention-timer",
-    "recall-input-group",
-    "recall-feedback"
+    "retention-knowledge", "retention-repetitions",
+    "retention-hidden", "retention-timer",
+    "recall-input-group", "recall-feedback"
   ].forEach(hide);
-
   $("retention-actions").replaceChildren();
   $("retention-repetitions").replaceChildren();
   $("recall-feedback").replaceChildren();
@@ -310,315 +273,413 @@ function resetRetentionView() {
   $("recall-answer").value = "";
 }
 
-function setStage(state, label, title, instructions) {
-  session.state = state;
+function setStage(label, title, instructions) {
   resetRetentionView();
   setView("retention-section");
-
   setText("retention-stage", label);
   setText("retention-title", title);
   setText("retention-instructions", instructions);
 }
 
 function showKnowledge() {
-  setText("retention-knowledge", currentFact.content);
+  setText("retention-knowledge", currentSession.fact_content);
   show("retention-knowledge");
 }
 
-/* REPETITION SELECTION */
-function renderRepetitions(values, onSelect) {
+/* DYNAMIC ACTIONS */
+function addAction(label, handler, primary = true, disabled = false) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = `btn ${primary ? "btn-primary" : "btn-outline"} btn-full`;
+  button.textContent = label;
+  button.disabled = disabled;
+  button.addEventListener("click", () => runTask(handler));
+  $("retention-actions").appendChild(button);
+  return button;
+}
+
+/* REPETITION OPTIONS */
+function renderRepetitions(values, selected, onSelect) {
   const container = $("retention-repetitions");
   const label = document.createElement("span");
   const options = document.createElement("div");
-
   label.textContent = "Repetitions completed";
   options.className = "repetition-options";
-
   values.forEach(value => {
     const button = document.createElement("button");
-
     button.type = "button";
     button.className = "repetition-button";
     button.textContent = value;
-    button.setAttribute("aria-pressed", "false");
-
+    button.setAttribute("aria-pressed", String(value === selected));
     button.addEventListener("click", () => {
+      if (busy) return;
       options.querySelectorAll("button").forEach(item => {
-        const selected = Number(item.textContent) === value;
-        item.classList.toggle("is-selected", selected);
-        item.setAttribute("aria-pressed", String(selected));
+        item.setAttribute("aria-pressed", String(item === button));
       });
-
       onSelect(value);
     });
-
     options.appendChild(button);
   });
-
   container.replaceChildren(label, options);
   show("retention-repetitions");
 }
 
 /* STAGE 1 — CONSCIOUS LEARNING */
-function startRetention() {
-  if (!currentFact) return;
-
-  clearStatus();
-  session = createRetentionSession();
-
+function renderInitialLearning() {
+  let repetitions = currentSession.initial_repetitions || 0;
   setStage(
-    STATES.LEARNING,
     "Conscious learning",
     "Learn the fact.",
-    "Read the fact slowly between one and five times. Be fully present with what you're learning."
+    "Write the fact down. Read it slowly and attentively between one and five times. Focus on understanding what you are learning."
   );
-
   showKnowledge();
-
-  const next = addAction("Hide fact & recall", immediateRecall, true, true);
-
-  renderRepetitions(RETENTION_CONFIG.initialRepetitions, value => {
-    session.initialRepetitions = value;
+  const next = addAction("Hide fact & recall", async () => {
+    await updateSession({
+      initial_repetitions: repetitions,
+      current_stage: STATES.IMMEDIATE_RECALL
+    });
+    renderImmediateRecall();
+  }, true, !repetitions);
+  renderRepetitions(RETENTION_CONFIG.initialRepetitions, repetitions, value => {
+    repetitions = value;
     next.disabled = false;
   });
 }
 
 /* STAGE 2 — IMMEDIATE RECALL */
-function immediateRecall() {
+function renderImmediateRecall() {
   setStage(
-    STATES.IMMEDIATE_RECALL,
     "Immediate recall",
     "What do you remember?",
-    "Without looking, recite the fact aloud in your own words."
+    "Hide your written notes. Without looking, recite the fact aloud in your own words."
   );
-
   show("retention-hidden");
-  addAction("Reveal fact", reviewKnowledge);
+  addAction("Reveal fact", async () => {
+    await updateSession({ current_stage: STATES.REVIEW });
+    renderReview();
+  });
 }
 
 /* STAGE 3 — APPROVE OR IMPROVE */
-function reviewKnowledge() {
+function renderReview() {
   setStage(
-    STATES.REVIEW,
     "Approve or improve",
     "Check your knowledge.",
     "Compare what you remembered with the original fact."
   );
-
   showKnowledge();
-
-  addAction("Approve — I remembered it", () => {
-    session.immediateRecall = "correct";
-    prepareRemembrance();
+  addAction("Approve — I remembered it", async () => {
+    await recordImmediateRecall("correct");
+    renderRemembrancePreparation();
   });
-
-  addAction("Improve — I missed something", () => {
-    session.immediateRecall = "incorrect";
-    correctiveLearning();
+  addAction("Improve — I missed something", async () => {
+    await recordImmediateRecall("incorrect");
+    renderCorrectiveLearning();
   }, false);
 }
 
+async function recordImmediateRecall(result) {
+  const data = await learningEngine("record_immediate_recall", {
+    session_id: currentSession.id,
+    result
+  });
+  currentSession = data.session;
+}
+
 /* STAGE 4 — CORRECTIVE LEARNING */
-function correctiveLearning() {
+function renderCorrectiveLearning() {
+  let repetitions = 0;
   setStage(
-    STATES.CORRECTIVE_LEARNING,
     "Corrective learning",
     "Strengthen your knowledge.",
-    "Go over the fact slowly and attentively another one or two times."
+    "Read the fact slowly and attentively another one or two times."
   );
-
   showKnowledge();
-
-  const next = addAction("Continue", prepareRemembrance, true, true);
-
-  renderRepetitions(RETENTION_CONFIG.correctiveRepetitions, value => {
-    session.correctiveRepetitions = value;
+  const next = addAction("Continue", async () => {
+    await updateSession({
+      corrective_repetitions: repetitions,
+      current_stage: STATES.REMEMBRANCE_PERIOD,
+      remembrance_ends_at: null
+    });
+    renderRemembrancePreparation();
+  }, true, true);
+  renderRepetitions(RETENTION_CONFIG.correctiveRepetitions, repetitions, value => {
+    repetitions = value;
     next.disabled = false;
   });
 }
 
 /* STAGE 5 — REMEMBRANCE PREPARATION */
-function prepareRemembrance() {
+function renderRemembrancePreparation() {
+  let duration = currentSession.remembrance_seconds || 120;
   setStage(
-    STATES.REMEMBRANCE_PERIOD,
     "Remembrance period",
     "Exercise your remembrance.",
-    "Choose how long to wait before testing yourself independently."
+    "Choose one or two minutes before independently recalling the fact."
   );
-
   show("retention-timer");
-  setText("timer-value", formatTime(session.remembranceSeconds));
-
+  setText("timer-value", formatTime(duration));
   const options = document.createElement("div");
   options.className = "timer-options";
-
   RETENTION_CONFIG.remembranceDurations.forEach(seconds => {
     const button = document.createElement("button");
-
     button.type = "button";
     button.className = "timer-option";
     button.textContent = `${seconds / 60} minute${seconds === 60 ? "" : "s"}`;
-    button.setAttribute("aria-pressed", String(seconds === session.remembranceSeconds));
-
+    button.setAttribute("aria-pressed", String(seconds === duration));
     button.addEventListener("click", () => {
-      session.remembranceSeconds = seconds;
-      setText("timer-value", formatTime(seconds));
-
+      if (busy) return;
+      duration = seconds;
+      setText("timer-value", formatTime(duration));
       options.querySelectorAll("button").forEach(item => {
         item.setAttribute("aria-pressed", String(item === button));
       });
     });
-
     options.appendChild(button);
   });
-
   $("retention-actions").appendChild(options);
-  addAction("Begin remembrance period", beginRemembrance);
+  addAction("Begin remembrance period", async () => {
+    const data = await learningEngine("start_remembrance", {
+      session_id: currentSession.id,
+      seconds: duration
+    });
+    currentSession = data.session;
+    renderCountdown();
+  });
 }
 
-/* WORKING COUNTDOWN */
-function beginRemembrance() {
-  stopTimer();
+/* REMEMBRANCE COUNTDOWN */
+function stopTimer() {
+  if (cancelTimer) {
+    cancelTimer();
+    cancelTimer = null;
+  }
+}
 
+function renderCountdown() {
+  stopTimer();
   setStage(
-    STATES.REMEMBRANCE_PERIOD,
     "Remembrance period",
     "Allow time to pass.",
-    "Keep the knowledge hidden. You'll test yourself when the countdown finishes."
+    "Keep the knowledge and your written notes hidden until the countdown finishes."
   );
-
   show("retention-timer");
-
+  if (!currentSession.remembrance_ends_at) {
+    renderRemembrancePreparation();
+    return;
+  }
   cancelTimer = startRemembranceTimer(
-    session.remembranceSeconds,
+    currentSession.remembrance_ends_at,
     remaining => setText("timer-value", formatTime(remaining)),
     () => {
-      cancelTimer = null;
-      independentRecall();
+      $("retention-actions").replaceChildren();
+      addAction("Begin independent recall", async () => {
+        await updateSession({ current_stage: STATES.INDEPENDENT_RECALL });
+        renderIndependentRecall();
+      });
     }
   );
 }
 
 /* STAGE 6 — INDEPENDENT RECALL */
-function independentRecall() {
-  session.attempts += 1;
-
+function renderIndependentRecall() {
   setStage(
-    STATES.INDEPENDENT_RECALL,
     "Independent recall",
     "What can you remember?",
     "Write the fact in your own words without looking at the original knowledge."
   );
-
   show("recall-input-group");
-
-  addAction("Check my remembrance", () => {
+  $("recall-answer").value = currentSession.recall_answer || "";
+  addAction("Check my remembrance", async () => {
     const answer = $("recall-answer").value.trim();
-
     if (!answer) {
-      showStatus("Write what you remember before continuing.", "error");
+      setStatus("Write what you remember before continuing.", "error");
       return;
     }
-
-    clearStatus();
-    session.recallAnswer = answer;
-    assessRecall();
+    await assessRecall(answer);
   });
-
-  addAction("I couldn't remember", () => {
-    session.recallAnswer = "";
-    session.independentRecall = "incorrect";
-    correctiveLearning();
+  addAction("I couldn't remember", async () => {
+    await assessRecall("");
   }, false);
 }
 
-/* STAGE 7 — RECALL ASSESSMENT */
-function assessRecall() {
+/* STAGE 7 — AI ASSESSMENT */
+async function assessRecall(answer) {
+  const data = await learningEngine("assess_recall", {
+    session_id: currentSession.id,
+    answer
+  });
+  currentSession = data.session;
+  renderAssessment(data.assessment);
+}
+
+function renderAssessment(assessment) {
   setStage(
-    STATES.ASSESSMENT,
     "Recall assessment",
-    "How well did you remember?",
-    "Compare your answer with the original fact. You don't need to remember it word for word, but the essential information must be correct."
+    "Your remembrance.",
+    "Review how accurately you remembered the essential information."
   );
-
   showKnowledge();
-
   const feedback = $("recall-feedback");
   const heading = document.createElement("strong");
+  const description = document.createElement("p");
   const answer = document.createElement("p");
-
-  heading.textContent = "Your answer";
-  answer.textContent = session.recallAnswer;
-
-  feedback.replaceChildren(heading, answer);
+  heading.textContent = {
+    correct: "Correct. Good job.",
+    partial: "Partially remembered.",
+    incorrect: "More practice needed."
+  }[assessment.result] || "Recall assessment";
+  description.textContent = assessment.feedback || "";
+  answer.textContent = `Your answer: ${currentSession.recall_answer || "No answer provided."}`;
+  feedback.className = `recall-feedback is-${assessment.result}`;
+  feedback.replaceChildren(heading, answer, description);
   show("recall-feedback");
-
-  addAction("I remembered it correctly", () => {
-    session.independentRecall = "correct";
-    completeFact();
-  });
-
-  addAction("I partially remembered it", () => {
-    session.independentRecall = "partial";
-    correctiveLearning();
-  }, false);
-
-  addAction("I remembered it incorrectly", () => {
-    session.independentRecall = "incorrect";
-    correctiveLearning();
-  }, false);
+  if (assessment.result === "correct") {
+    addAction("Complete learning", completeFact);
+  } else {
+    addAction("Strengthen my knowledge", async () => {
+      await updateSession({
+        current_stage: STATES.CORRECTIVE_LEARNING,
+        corrective_repetitions: 0,
+        remembrance_ends_at: null,
+        recall_answer: null
+      });
+      renderCorrectiveLearning();
+    });
+  }
 }
 
-/* STAGE 8 — COMPLETION */
-function completeFact() {
-  session.state = STATES.COMPLETE;
-  session.completedAt = new Date().toISOString();
-
-  if (!saveCurrentFact()) {
-    addAction("Retry saving", completeFact, false);
-    return;
+/* STAGE 8 — SAVE TO MY KNOWLEDGE */
+async function completeFact() {
+  const data = await learningEngine("complete_session", {
+    session_id: currentSession.id
+  });
+  currentSession = data.session;
+  if (!currentSession?.fact_id || currentSession.status !== "completed") {
+    throw new Error("Your fact could not be saved. Please try again.");
   }
+  await loadLearnedFacts();
+  renderCompletion();
+}
 
-  clearStatus();
+/* COMPLETION */
+function renderCompletion() {
   setView("fact-complete");
   show("remove-saved-fact");
-
-  setText(
-    "completion-message",
-    `Your ${topic} fact has been saved in this browser's preview knowledge.`
+  setText("completion-message",
+    `Your ${topic.name} fact has been saved to My Knowledge. ${getRecallRecommendation()}`
   );
 }
 
-/* EXIT RETENTION */
-function exitRetention() {
-  if (!window.confirm("Leave this learning session? Your unfinished fact won't be saved.")) {
-    return;
-  }
+/* REMOVE SAVED FACT */
+async function removeSavedFact() {
+  if (!currentSession?.fact_id) return;
+  if (!window.confirm("Remove this fact from My Knowledge?")) return;
+  await learningEngine("remove_fact", {
+    fact_id: currentSession.fact_id
+  });
+  currentSession = null;
+  await loadLearnedFacts();
+  setText("completion-message", "This fact has been removed from My Knowledge.");
+  hide("remove-saved-fact");
+}
 
+/* RESTORE SAVED LEARNING STAGE */
+async function restoreLearningStage() {
+  switch (currentSession.current_stage) {
+    case STATES.LEARNING:
+      renderFact();
+      break;
+    case STATES.IMMEDIATE_RECALL:
+      renderImmediateRecall();
+      break;
+    case STATES.REVIEW:
+      renderReview();
+      break;
+    case STATES.CORRECTIVE_LEARNING:
+      renderCorrectiveLearning();
+      break;
+    case STATES.REMEMBRANCE_PERIOD:
+      if (currentSession.remembrance_ends_at) renderCountdown();
+      else renderRemembrancePreparation();
+      break;
+    case STATES.INDEPENDENT_RECALL:
+      renderIndependentRecall();
+      break;
+    case STATES.ASSESSMENT: {
+      const data = await learningEngine("get_assessment", {
+        session_id: currentSession.id
+      });
+      renderAssessment(data.assessment);
+      break;
+    }
+    case STATES.COMPLETE:
+      renderCompletion();
+      break;
+    default:
+      renderFact();
+  }
+}
+
+/* EXIT SESSION */
+async function exitRetention() {
+  if (!window.confirm("Leave this session? Your saved learning progress will be available when you return.")) return;
+  if (currentSession.current_stage === STATES.INDEPENDENT_RECALL) {
+    await updateSession({ recall_answer: $("recall-answer").value });
+  }
   stopTimer();
-  clearStatus();
-  session = null;
-  renderFact();
+  window.location.href = "index.html";
 }
 
 /* EVENT LISTENERS */
 function bindEvents() {
-  $("expand-fact").addEventListener("click", toggleExpansion);
-  $("start-retention").addEventListener("click", startRetention);
-  $("next-fact").addEventListener("click", loadNextFact);
-  $("discard-fact").addEventListener("click", loadNextFact);
-  $("continue-learning").addEventListener("click", loadNextFact);
-  $("remove-saved-fact").addEventListener("click", removeCurrentFact);
-  $("exit-retention").addEventListener("click", exitRetention);
+  $("expand-fact").addEventListener("click", () => runTask(expandKnowledge));
+  $("start-retention").addEventListener("click", () => {
+    if (!busy && currentSession) renderInitialLearning();
+  });
+  $("next-fact").addEventListener("click", () => runTask(discardFact));
+  $("discard-fact").addEventListener("click", () => runTask(discardFact));
+  $("continue-learning").addEventListener("click", () => runTask(generateFact));
+  $("remove-saved-fact").addEventListener("click", () => runTask(removeSavedFact));
+  $("exit-retention").addEventListener("click", () => runTask(exitRetention));
   window.addEventListener("pagehide", stopTimer);
+  window.addEventListener("pageshow", event => {
+    if (event.persisted &&
+        currentSession?.current_stage === STATES.REMEMBRANCE_PERIOD &&
+        currentSession.remembrance_ends_at) {
+      renderCountdown();
+    }
+  });
 }
 
 /* INITIALISE PAGE */
-function initialise() {
-  renderTopic();
-  updateProgress();
-  bindEvents();
-  loadNextFact();
+async function initialise() {
+  hide("app-shell");
+  show("app-loading");
+  try {
+    if (!await authenticateUser()) return;
+    if (!await verifyAccess()) return;
+    if (!topicName || topicName.length > 250) {
+      window.location.replace("index.html");
+      return;
+    }
+    await initialiseTopic();
+    await loadLearnedFacts();
+    bindEvents();
+    hide("app-loading");
+    show("app-shell");
+    if (await resumeSession()) {
+      await restoreLearningStage();
+    } else {
+      await runTask(generateFact);
+    }
+  } catch (error) {
+    console.error("Initialisation failed:", error);
+    setText("app-loading-message", "Unable to load your learning environment. Please refresh and try again.");
+    hide("app-shell");
+    show("app-loading");
+  }
 }
 
 initialise();
+
